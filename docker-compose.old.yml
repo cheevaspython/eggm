@@ -1,0 +1,129 @@
+version: "3.9"
+
+services:
+  back_dev:
+    container_name: back_dev
+    build:
+      context: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/pilligrim
+    env_file: .env_dev
+    networks:
+      - app_network
+    command: >
+      sh -c "daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+    depends_on:
+      database:
+        condition: service_started
+      migration:
+        condition: service_completed_successfully
+
+  # scripts:
+  #   build:
+  #     context: .
+  #   env_file: .env
+  #   command: >
+  #     sh -c "
+  #           python manage.py runscript get_models
+  #           "
+  #   volumes:
+  #     - .:/geo
+  #   links:
+  #     - web_geo
+
+  redis:
+    image: redis:7.0.5-alpine
+    container_name: redis_dev
+    hostname: redis
+    networks:
+      - app_network
+    restart: always
+
+  database:
+    container_name: postgres_dev
+    image: postgres:15.4
+    restart: unless-stopped
+    env_file: .env_dev
+    volumes:
+      - postgres15:/var/lib/postgresql/data/
+    networks:
+      - app_network
+
+  worker:
+    build:
+      context: .
+    container_name: worker_dev
+    hostname: worker
+    entrypoint: celery
+    env_file: .env_dev
+    command: -A config.celery.app worker --loglevel=info --concurrency 1 -E
+    volumes:
+      - .:/pilligrim
+    networks:
+      - app_network
+    links:
+      - redis
+    depends_on:
+      - redis
+      - back_dev
+
+  beat:
+    build:
+      context: .
+    container_name: beat_dev
+    hostname: worker
+    entrypoint: celery
+    env_file: .env_dev
+    command: -A config.celery.app beat -l info
+    volumes:
+      - .:/pilligrim
+    networks:
+      - app_network
+    links:
+      - redis
+    depends_on:
+      - redis
+      - back_dev
+
+  migration:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env_dev
+    command: >
+      sh -c "
+            python manage.py makemigrations users websocket product_eggs &&
+            python manage.py migrate &&
+            python manage.py collectstatic --noinput
+            "
+    networks:
+      - app_network
+    volumes:
+      - .:/pilligrim
+    depends_on:
+      - database
+
+  # flower:
+  #   build:
+  #     context: .
+  #   hostname: flower
+  #   entrypoint: celery
+  #   command: -A config.celery.app flower --loglevel=info
+  #   env_file: .env
+  #   volumes:
+  #     - .:/pilligrim
+  #   links:
+  #     - redis
+  #   depends_on:
+  #     - database
+  #     - redis
+  #   ports:
+  #     - "5555:5555"
+
+volumes:
+  postgres15:
+
+networks:
+  app_network:

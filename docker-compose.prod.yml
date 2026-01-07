@@ -1,0 +1,140 @@
+version: "3.9"
+
+services:
+  backend:
+    container_name: backend
+    build:
+      context: .
+      dockerfile: Dockerfile.back
+    env_file: .env
+    restart: always
+    command: >
+      sh -c "daphne -b 0.0.0.0 -p 8008 config.asgi:application"
+    depends_on:
+      database_prod:
+        condition: service_started
+      migration:
+        condition: service_completed_successfully
+    networks:
+      - app_network
+    volumes:
+      - .:/pilligrim
+
+  redis_prod:
+    image: redis:7.0.5-alpine
+    hostname: redis
+    networks:
+      - app_network
+    restart: always
+
+  database_prod:
+    container_name: postgres_prod
+    image: postgres:14.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    networks:
+      - app_network
+    volumes:
+      - postgres_prod:/var/lib/postgresql/data/
+
+  nginx:
+    container_name: nginx
+    build:
+      context: .
+      dockerfile: Dockerfile.nginx
+    env_file: .env
+    ports:
+      - "8080:8080"
+    volumes_from:
+      - front
+      - backend
+    volumes:
+      - static:/static/
+    restart: always
+    networks:
+      - app_network
+    links:
+      - backend
+      - front
+    depends_on:
+      - backend
+      - front
+      - database_prod
+
+  front:
+    container_name: front
+    build:
+      context: .
+      dockerfile: Dockerfile.front
+    expose:
+      - "3000"
+    env_file: .env
+    volumes:
+      - /front
+    depends_on:
+      - backend
+    networks:
+      - app_network
+    command: sh -c "npm run start"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.back
+    hostname: worker
+    entrypoint: celery
+    env_file: .env
+    command: -A config.celery.app worker --loglevel=info --concurrency 1 -E
+    volumes_from:
+      - backend
+    networks:
+      - app_network
+    links:
+      - redis_prod
+    depends_on:
+      - redis_prod
+
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile.back
+    hostname: worker
+    entrypoint: celery
+    env_file: .env
+    command: -A config.celery.app beat -l info
+    volumes_from:
+      - backend
+    networks:
+      - app_network
+    links:
+      - redis_prod
+    depends_on:
+      - redis_prod
+
+  migration:
+    build:
+      context: .
+      dockerfile: Dockerfile.back
+    env_file: .env
+    command: >
+      sh -c "
+            python manage.py makemigrations users websocket product_eggs &&
+            python manage.py migrate &&
+            python manage.py collectstatic --noinput
+            "
+    networks:
+      - app_network
+    volumes:
+      - .:/pilligrim
+    depends_on:
+      - database_prod
+
+volumes:
+  postgres_prod:
+  static:
+
+networks:
+  app_network:

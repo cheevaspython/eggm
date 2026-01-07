@@ -1,0 +1,24 @@
+FROM node:14.16.0-alpine3.13 as build_front
+
+ARG NODE_ENV=development
+ENV NODE_ENV=${NODE_ENV}
+
+RUN mkdir front
+
+WORKDIR /front
+
+COPY ./front/package*.json /front/
+
+RUN npm install
+
+COPY ./front/ /front
+
+RUN npm audit fix
+RUN npm run build
+RUN npm run generate
+
+# RUN chmod -R 0777 /front
+RUN adduser --disabled-password docker-admin
+USER docker-admin
+
+FROM build_front
