@@ -59,14 +59,7 @@ MIDDLEWARE = [
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 if DEBUG:
-    CORS_ALLOWED_ORIGINS = [
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:8000",
-        "http://127.0.0.1:8080",
-        "http://217.10.41.129:8080",
-        "http://217.10.41.129:8328",
-        "https://eggm.ru",
-    ]
+    CORS_ALLOWED_ORIGINS = []
 CORS_ALLOW_HEADERS = list(default_headers) + ["Set-Cookie"]
 
 ROOT_URLCONF = "config.urls"
@@ -104,22 +97,16 @@ CHANNEL_LAYERS = {
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        # 'users.authenticate.CookieBasedJWTAuthentication',
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework_simplejwt.authentication.JWTStatelessUserAuthentication",
     ),
     "DATETIME_FORMAT": "%d.%m.%Y %H:%M:%S",
 }
 
-# MIGRATION_MODULES = {
-#     'app_name': 'path.to.migration.module',
-# }
-
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=180),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
     "ROTATE_REFRESH_TOKENS": True,
-    # 'BLACKLIST_AFTER_ROTATION': True,
     "UPDATE_LAST_LOGIN": False,
     "ALGORITHM": "HS256",
     "SIGNING_KEY": SECRET_KEY,
@@ -140,12 +127,6 @@ SIMPLE_JWT = {
     "SLIDING_TOKEN_REFRESH_EXP_CLAIM": "refresh_exp",
     "SLIDING_TOKEN_LIFETIME": timedelta(minutes=60),
     "SLIDING_TOKEN_REFRESH_LIFETIME": timedelta(days=1),
-    # 'AUTH_COOKIE_ACCESS':'access_token',
-    # 'AUTH_COOKIE_REFRESH':'refresh_token',
-    # 'AUTH_COOKIE_SECURE': False,
-    # 'AUTH_COOKIE_HTTP_ONLY' : True,
-    # 'AUTH_COOKIE_PATH': '/',
-    # 'AUTH_COOKIE_SAMESITE': 'None', #Strict
 }
 
 CSRF_USE_SESSIONS = False
@@ -191,14 +172,6 @@ CELERY_IMPORTS = [
 CELERY_TIMEZONE = "Europe/Moscow"
 CELERY_ACCEPT_CONTENT = ["pickle", "json"]
 CELERY_BEAT_SCHEDULE = {
-    # 'applications_checker_at_11': {
-    #     'task': 'product_eggs.tasks.personal_balance_hash_saver.personal_cur_balance_saver_to_hash',
-    #     'schedule': crontab(
-    #          hour="00",
-    #          minute="01",
-    #          day_of_month="1",
-    #      ),
-    # },
     "personal_balance_save_at_01_day": {
         "task": "product_eggs.tasks.beat_app_checker.applications_actual_checker",
         "schedule": crontab(hour="12", minute="00", day_of_week="mon,tue,wed,thu,fri"),
@@ -227,10 +200,7 @@ CACHES = {
 
 BALANCE_CACHE_NAME = "balance_entitys_cache"
 
-ENTITY_BOOK = {
-    "piligrim": "5612163931",
-    "mercury": "5048057438",
-}
+ENTITY_BOOK = {}
 
 LANGUAGE_CODE = "ru"
 TIME_ZONE = "Europe/Moscow"
@@ -264,20 +234,7 @@ EMAIL_USE_SSL = True
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 SERVER_EMAIL = EMAIL_HOST_USER
 
-EMAIL_CONFIGS = {
-    "5048057438": {
-        "host": EMAIL_HOST,
-        "user": EMAIL_HOST_USER,
-        "password": EMAIL_HOST_PASSWORD,
-        "port": EMAIL_PORT,
-    },
-    "5612163931": {
-        "host": os.environ.get("EMAIL_HOST_2"),
-        "user": os.environ.get("EMAIL_HOST_USER_2"),
-        "password": os.environ.get("EMAIL_HOST_PASSWORD_2"),
-        "port": EMAIL_PORT,
-    },
-}
+EMAIL_CONFIGS = {}
 
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 SERVER_EMAIL = EMAIL_HOST_USER
